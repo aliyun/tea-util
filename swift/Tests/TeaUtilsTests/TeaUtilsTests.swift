@@ -545,4 +545,117 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual("value", opts.extendsParameters!.queries!["key"])
     }
 
+    func testParseJSONArrayPreservesElementsAndOrder() {
+        let objects = Client.parseJSON("[{\"name\":\"demo\"}]") as? [[String: Any]]
+        XCTAssertEqual(1, objects?.count)
+        XCTAssertEqual("demo", objects?.first?["name"] as? String)
+
+        let numbers = Client.parseJSON("[3,1,2]") as? [Int]
+        XCTAssertEqual(numbers, [3, 1, 2])
+    }
+
+    func testParseJSONInvalidKeepsLegacyEmptyMap() {
+        let result = Client.parseJSON("{unexpected") as? [String: Any]
+        XCTAssertEqual(0, result?.count)
+        let missing = Client.parseJSON(nil) as? [String: Any]
+        XCTAssertEqual(0, missing?.count)
+    }
+
+    func testReadAsJSONArrayFromData() async throws {
+        let objects = try await Client.readAsJSON(Data("[{\"name\":\"demo\"}]".utf8)) as? [[String: Any]]
+        XCTAssertEqual(1, objects?.count)
+        XCTAssertEqual("demo", objects?.first?["name"] as? String)
+
+        let numbers = try await Client.readAsJSON(Data("[3,1,2]".utf8)) as? [Int]
+        XCTAssertEqual(numbers, [3, 1, 2])
+    }
+
+    func testReadAsJSONEmptyArrayIsNotEmptyMap() async throws {
+        let result = try await Client.readAsJSON(Data("[]".utf8))
+        XCTAssertTrue(result is [Any])
+        XCTAssertEqual(0, (result as? [Any])?.count)
+    }
+
+    func testReadAsJSONInputStreamMatchesData() async throws {
+        let payload = "[{\"name\":\"demo\"}]"
+        let fromStream = try await Client.readAsJSON(InputStream(data: Data(payload.utf8))) as? [[String: Any]]
+        let fromData = try await Client.readAsJSON(Data(payload.utf8)) as? [[String: Any]]
+        XCTAssertEqual(1, fromStream?.count)
+        XCTAssertEqual("demo", fromStream?.first?["name"] as? String)
+        XCTAssertEqual(fromData?.first?["name"] as? String, fromStream?.first?["name"] as? String)
+    }
+
+    func testReadAsJSONRejectsTrailingCommas() async {
+        let payloads = ["[1,]", "{\"a\":1,}", "[1, \n]"]
+        for payload in payloads {
+            do {
+                _ = try await Client.readAsJSON(Data(payload.utf8))
+                XCTFail("trailing comma must not be accepted from Data")
+            } catch {
+                let message = (error as? Tea.TeaError)?.message ?? ""
+                XCTAssertTrue(message.contains("Failed to parse the value as json format"))
+                XCTAssertFalse(message.contains(payload))
+            }
+            do {
+                _ = try await Client.readAsJSON(InputStream(data: Data(payload.utf8)))
+                XCTFail("trailing comma must not be accepted from InputStream")
+            } catch {
+                let message = (error as? Tea.TeaError)?.message ?? ""
+                XCTAssertTrue(message.contains("Failed to parse the value as json format"))
+                XCTAssertFalse(message.contains(payload))
+            }
+        }
+    }
+
+    func testReadAsJSONAllowsCommaBeforeCloserInsideString() async throws {
+        let payload = #"[",]", "{\"a\":1,}"]"#
+        let expected = [",]", "{\"a\":1,}"]
+        let fromData = try await Client.readAsJSON(Data(payload.utf8)) as? [String]
+        let fromStream = try await Client.readAsJSON(InputStream(data: Data(payload.utf8))) as? [String]
+        XCTAssertEqual(fromData, expected)
+        XCTAssertEqual(fromStream, expected)
+        XCTAssertEqual(Client.parseJSON(payload) as? [String], expected)
+    }
+
+    func testReadAsJSONInvalidThrowsDiagnosableError() async {
+        let payload = "{\"sensitive-marker\": "
+        do {
+            _ = try await Client.readAsJSON(Data(payload.utf8))
+            XCTFail("invalid JSON must not be swallowed into an empty map")
+        } catch {
+            let message = (error as? Tea.TeaError)?.message ?? ""
+            XCTAssertFalse(message.isEmpty)
+            XCTAssertTrue(message.contains("Failed to parse the value as json format"))
+            XCTAssertFalse(message.contains("sensitive-marker"))
+            XCTAssertFalse(message.contains(payload))
+        }
+    }
+
+    func testReadAsJSONRejectsInvalidUTF8() async {
+        let invalid = Data([0xff])
+        do {
+            _ = try await Client.readAsJSON(invalid)
+            XCTFail("invalid UTF-8 must not become an empty response")
+        } catch {
+            XCTAssertTrue((error as? Tea.TeaError)?.message?.contains("Failed to parse the value as json format") == true)
+        }
+        do {
+            _ = try await Client.readAsJSON(InputStream(data: invalid))
+            XCTFail("streamed invalid UTF-8 must not become an empty response")
+        } catch {
+            XCTAssertTrue((error as? Tea.TeaError)?.message?.contains("Failed to parse the value as json format") == true)
+        }
+    }
+
+    func testReadAsJSONEmptyBodyKeepsEmptyMap() async throws {
+        let fromNil = try await Client.readAsJSON(nil as Data?)
+        XCTAssertEqual(0, (fromNil as? [String: Any])?.count)
+
+        let fromEmptyData = try await Client.readAsJSON(Data())
+        XCTAssertEqual(0, (fromEmptyData as? [String: Any])?.count)
+
+        let fromEmptyStream = try await Client.readAsJSON(InputStream(data: Data()))
+        XCTAssertEqual(0, (fromEmptyStream as? [String: Any])?.count)
+    }
+
 }

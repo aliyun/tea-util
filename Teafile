@@ -1,7 +1,7 @@
 {
 	"scope": "darabonba",
 	"name": "Util",
-	"version": "0.2.20",
+	"version": "0.2.21",
 	"main": "./main.tea",
 	"releases": {
 		"go": "github.com/alibabacloud-go/tea-utils/v2/service:v2.0.10",
@@ -11,7 +11,7 @@
 		"php": "alibabacloud/tea-utils:^0.2.22",
 		"python": "alibabacloud_tea_util:0.3.14",
 		"python2": "alibabacloud_tea_util_py2:0.0.9",
-		"swift": "alibabacloud-sdk-swift/tea-utils:1.1.1",
+		"swift": "alibabacloud-sdk-swift/tea-utils:1.2.0",
 		"cpp": "alibabacloud-sdk-cpp/dara-util:master"
 	},
 	"java": {
@@ -55,7 +55,8 @@
 	},
 	"releaselog": {
 		"changelog": [
-			"新增可选 RuntimeOptions.ossPrivateUrl，支持 OSS PrivateLink 上传地址（Java/C#/Go/Swift）。"
+			"修复 readAsJSON 将 JSON 数组响应转换为空字典的问题，保留数组元素及顺序。",
+			"readAsJSON 在非法 JSON、尾逗号及无效 UTF-8 时抛出可诊断的 TeaError，不再静默返回空字典。"
 		],
 		"compatible": true
 	}
