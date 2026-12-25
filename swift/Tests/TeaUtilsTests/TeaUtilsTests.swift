@@ -419,16 +419,12 @@ final class ClientTests: XCTestCase {
     }
 
     func testSleep() {
-        let time1 = Date()
-        let timeInterval1:TimeInterval = time1.timeIntervalSince1970
-
+        let start = Date()
         Client.sleep(2000)
+        let elapsed = Date().timeIntervalSince(start)
 
-        let time2 = Date()
-        let timeInterval2:TimeInterval = time2.timeIntervalSince1970
-        let diff = Int(timeInterval2) - Int(timeInterval1)
-
-        XCTAssertTrue(1 < diff && diff < 3)
+        XCTAssertGreaterThanOrEqual(elapsed, 2.0)
+        XCTAssertLessThan(elapsed, 3.0)
     }
 
     func testAsyncSleepUsesMilliseconds() async throws {
