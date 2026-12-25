@@ -16,7 +16,14 @@ public class Client {
     }
 
     public static func parseJSON(_ str: String?) -> Any {
-        str?.jsonDecode() ?? [String: Any]()
+        guard let str = str else {
+            return [String: Any]()
+        }
+        do {
+            return try str.jsonDecode()
+        } catch {
+            return [String: Any]()
+        }
     }
 
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
@@ -66,14 +73,22 @@ public class Client {
 
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public static func readAsJSON(_ data: Data?) async throws -> Any {
-        let str: String = try await readAsString(data)
-        return parseJSON(str)
+        guard let data = data else {
+            return [String: Any]()
+        }
+        guard let str = String(data: data, encoding: .utf8) else {
+            throw TeaError("Failed to parse the value as json format")
+        }
+        return try str.jsonDecode()
     }
     
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public static func readAsJSON(_ stream: InputStream?) async throws -> Any {
-        let str: String = try await readAsString(stream)
-        return parseJSON(str)
+        let bytes = try await readAsBytes(stream)
+        guard let str = String(bytes: bytes, encoding: .utf8) else {
+            throw TeaError("Failed to parse the value as json format")
+        }
+        return try str.jsonDecode()
     }
 
     public static func getNonce() -> String {

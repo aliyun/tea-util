@@ -1,3 +1,7 @@
+### 2026-12-24 Version 1.2.0
+* 修复 `readAsJSON` 将 JSON 数组响应转换为空字典的问题，保留数组元素及顺序。
+* `readAsJSON` 在非法 JSON、尾逗号及无效 UTF-8 时抛出可诊断的 `TeaError`，不再静默返回空字典。
+
 ### 2026-11-24 Version 1.1.1
 * 新增可选 `RuntimeOptions.ossPrivateUrl`，支持 OSS PrivateLink 上传地址及模型序列化往返。
 
